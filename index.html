@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR Badge Generator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 40px 16px 60px;
+    }
+
+    .app {
+      display: flex;
+      gap: 40px;
+      width: 100%;
+      max-width: 980px;
+      align-items: flex-start;
+    }
+
+    /* ── Form panel ── */
+    .panel {
+      background: #fff;
+      border-radius: 12px;
+      padding: 32px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.08);
+      flex: 1;
+      min-width: 0;
+    }
+
+    .panel h1 { font-size: 18px; color: #1a1a2e; margin-bottom: 6px; }
+    .panel .subtitle { font-size: 12px; color: #aaa; margin-bottom: 28px; }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #aaa;
+      border-top: 1.5px solid #f0f2f5;
+      padding-top: 18px;
+      margin-bottom: 16px;
+      margin-top: 4px;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #444;
+      margin-bottom: 6px;
+    }
+
+    .hint-inline { font-weight: 400; color: #aaa; }
+
+    input[type="url"],
+    input[type="text"],
+    input[type="email"],
+    input[type="tel"],
+    textarea,
+    select {
+      width: 100%;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: #222;
+      outline: none;
+      transition: border-color .2s;
+      font-family: inherit;
+      background: #fff;
+    }
+
+    input:focus, textarea:focus, select:focus { border-color: #4f46e5; }
+
+    textarea { resize: vertical; }
+
+    select {
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23999' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+    }
+
+    .field { margin-bottom: 16px; }
+
+    .hint { font-size: 11px; color: #999; margin-top: 4px; }
+
+    .two-col { display: flex; gap: 14px; }
+    .two-col .field { flex: 1; min-width: 0; }
+
+    /* Color row */
+    .color-row { display: flex; gap: 16px; }
+    .color-row .field { flex: 1; }
+
+    input[type="color"] {
+      width: 100%;
+      height: 40px;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      padding: 2px 4px;
+      cursor: pointer;
+    }
+
+    /* Validation */
+    .field-error { border-color: #ef4444 !important; }
+    .error-msg { font-size: 11px; color: #ef4444; margin-top: 4px; display: none; }
+    .error-msg.visible { display: block; }
+
+    /* ── Logo selector ── */
+    .logo-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+      margin-top: 4px;
+    }
+
+    .logo-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 4px 7px;
+      border: 1.5px solid #ddd;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+      font-size: 10px;
+      color: #555;
+      user-select: none;
+    }
+
+    .logo-card:hover { border-color: #a5b4fc; background: #f5f5ff; }
+    .logo-card.active { border-color: #4f46e5; background: #eef2ff; color: #4f46e5; font-weight: 600; }
+    .logo-card input[type="radio"] { display: none; }
+
+    .logo-card .logo-thumb {
+      width: 32px; height: 32px;
+      border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+
+    .logo-card .logo-thumb img { width: 32px; height: 32px; border-radius: 7px; display: block; }
+    .logo-card .logo-thumb.none-icon    { background: #f0f2f5; font-size: 16px; color: #bbb; }
+    .logo-card .logo-thumb.initials-icon { background: #1a1a2e; color: #fff; font-size: 12px; font-weight: bold; }
+    .logo-card .logo-thumb.custom-icon  { background: #f0f2f5; font-size: 18px; }
+
+    /* ── Collapsible section ── */
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-top: 1.5px solid #f0f2f5;
+      padding-top: 16px;
+      margin-top: 4px;
+      margin-bottom: 0;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .section-header .section-title {
+      border-top: none;
+      padding-top: 0;
+      margin: 0;
+      flex: 1;
+    }
+
+    .section-toggle {
+      width: 15px; height: 15px;
+      accent-color: #4f46e5;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .section-fields {
+      display: none;
+      padding-top: 14px;
+    }
+
+    .section-fields.open { display: block; }
+
+    /* Hide event block in preview / print when unchecked */
+    .bp-info.no-event .bp-top { display: none; }
+    .bp-info.no-event .bp-middle { border-top: none; padding-top: 0; margin-top: 0; }
+
+    .logo-extra { margin-top: 10px; display: none; }
+    .logo-extra.visible { display: block; }
+
+    input[type="file"] { font-size: 13px; color: #555; width: 100%; }
+
+    /* Print button */
+    .btn-print {
+      width: 100%;
+      padding: 12px;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s;
+      margin-top: 8px;
+    }
+
+    .btn-print:hover { background: #4338ca; }
+    .btn-print:disabled { background: #a5b4fc; cursor: default; }
+
+    /* ── Preview panel ── */
+    .preview-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      position: sticky;
+      top: 40px;
+    }
+
+    .preview-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+
+    /* CR80 = 85.6 × 54 mm. Shown at ×5.67 scale ≈ 485 × 306 px */
+    .badge-preview {
+      width: 485px;
+      height: 306px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      background: #fff;
+      display: flex;
+      align-items: stretch;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0,0,0,.12);
+      flex-shrink: 0;
+    }
+
+    .bp-qr {
+      flex-shrink: 0;
+      width: 175px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      border-right: 1px solid #f0f0f0;
+    }
+
+    #qr-canvas canvas, #qr-canvas img { display: block; border-radius: 4px; }
+
+    .bp-info {
+      flex: 1;
+      padding: 18px 18px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .bp-top    { display: flex; flex-direction: column; gap: 3px; }
+    .bp-middle { display: flex; flex-direction: column; gap: 3px; border-top: 1.5px solid #f0f0f0; padding-top: 8px; margin-top: 6px; }
+    .bp-bottom { display: flex; flex-direction: column; gap: 2px; }
+
+    .bp-event    { font-size: 12px; font-weight: 700; color: #1a1a2e; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.3; }
+    .bp-date-loc { font-size: 10px; color: #888; }
+    .bp-name     { font-size: 18px; font-weight: 700; color: #111; line-height: 1.2; }
+    .bp-company  { font-size: 11px; color: #555; }
+    .bp-role-pill {
+      display: inline-block;
+      font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+      padding: 2px 8px; border-radius: 20px;
+      background: #eef2ff; color: #4f46e5;
+      align-self: flex-start;
+    }
+    .bp-contact  { font-size: 10px; color: #888; line-height: 1.4; }
+    .bp-desc     { font-size: 10px; color: #aaa; font-style: italic; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .bp-url      { font-size: 9px; color: #ccc; word-break: break-all; }
+
+    .placeholder { color: #ddd; }
+
+    .empty-state { color: #bbb; font-size: 13px; text-align: center; padding: 20px; width: 139px; line-height: 1.5; }
+
+    /* ── Print styles ── */
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+
+      body { background: #fff; padding: 0; display: block; }
+
+      .app, .preview-label, .preview-wrap { display: none !important; }
+
+      /* 6 cards per sheet — 2 columns × 3 rows */
+      #print-sheet {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr;
+        gap: 8mm;
+      }
+
+      .print-card {
+        height: 58mm;
+        display: flex;
+        align-items: center;   /* vertical center */
+        overflow: hidden;
+        /* no outer border */
+      }
+
+      .print-card .pc-qr {
+        flex-shrink: 0;
+        width: 32mm;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 3mm;
+      }
+
+      .print-card .pc-qr canvas,
+      .print-card .pc-qr img { width: 26mm !important; height: 26mm !important; display: block; }
+
+      .print-card .pc-info {
+        flex: 1;
+        padding: 0 3mm 0 2mm;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 1.2mm;
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      .print-card .pc-top    { display: flex; flex-direction: column; gap: 0.4mm; margin-bottom: 1mm; }
+      .print-card.no-event .pc-top { display: none; }
+      .print-card .pc-middle { display: flex; flex-direction: column; gap: 0.6mm; }
+      .print-card .pc-bottom { display: flex; flex-direction: column; gap: 0.3mm; margin-top: 1mm; }
+
+      .print-card .pc-event    { font-size: 6pt; font-weight: bold; color: #1a1a2e; text-transform: uppercase; letter-spacing: 0.3pt; }
+      .print-card .pc-date-loc { font-size: 5pt; color: #888; }
+      .print-card .pc-name     { font-size: 9pt; font-weight: bold; color: #111; line-height: 1.2; }
+      .print-card .pc-company  { font-size: 5.5pt; color: #555; }
+      .print-card .pc-role     { font-size: 5pt; font-weight: bold; color: #4f46e5; text-transform: uppercase; }
+      .print-card .pc-contact  { font-size: 5pt; color: #888; line-height: 1.4; }
+      .print-card .pc-desc     { font-size: 5pt; color: #aaa; font-style: italic; }
+      .print-card .pc-url      { font-size: 4.5pt; color: #bbb; word-break: break-all; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Print sheet — populated dynamically with 6 cards before printing -->
+  <div id="print-sheet" style="display:none;"></div>
+
+  <div class="app">
+
+    <!-- ── Form ── -->
+    <div class="panel">
+      <h1>QR Badge Generator</h1>
+      <p class="subtitle">All badge fields are optional — fill at least one.</p>
+
+      <!-- QR URL -->
+      <div class="field">
+        <label class="field-label" for="url">Website URL <span style="color:#ef4444">*</span></label>
+        <input type="url" id="url" placeholder="https://your-event.com" autocomplete="off">
+      </div>
+
+      <!-- Event details -->
+      <label class="section-header" for="event-toggle">
+        <input type="checkbox" id="event-toggle" class="section-toggle">
+        <span class="section-title">Event</span>
+      </label>
+
+      <div class="section-fields" id="event-fields">
+        <div class="field">
+          <label class="field-label" for="event-name">Event Name</label>
+          <input type="text" id="event-name" placeholder="TechConf 2025">
+        </div>
+        <div class="two-col">
+          <div class="field">
+            <label class="field-label" for="event-date">Date</label>
+            <input type="text" id="event-date" placeholder="Mar 28, 2026">
+          </div>
+          <div class="field">
+            <label class="field-label" for="location">Location</label>
+            <input type="text" id="location" placeholder="San Francisco, CA">
+          </div>
+        </div>
+        <div id="event-error" class="error-msg">Fill in at least one event field.</div>
+      </div>
+
+      <!-- Attendee details -->
+      <div class="section-title">Attendee</div>
+
+      <div class="two-col">
+        <div class="field">
+          <label class="field-label" for="att-name">Name <span class="hint-inline">(optional)</span></label>
+          <input type="text" id="att-name" placeholder="Jane Doe">
+        </div>
+        <div class="field">
+          <label class="field-label" for="company">Company <span class="hint-inline">(optional)</span></label>
+          <input type="text" id="company" placeholder="Acme Corp">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="role">Role / Title <span class="hint-inline">(optional)</span></label>
+        <select id="role">
+          <option value="">— none —</option>
+          <option value="Attendee">Attendee</option>
+          <option value="Speaker">Speaker</option>
+          <option value="Panelist">Panelist</option>
+          <option value="Moderator">Moderator</option>
+          <option value="Workshop Leader">Workshop Leader</option>
+          <option value="Staff">Staff</option>
+          <option value="Organizer">Organizer</option>
+          <option value="Volunteer">Volunteer</option>
+          <option value="VIP">VIP</option>
+          <option value="Guest">Guest</option>
+          <option value="Sponsor">Sponsor</option>
+          <option value="Press">Press</option>
+          <option value="Exhibitor">Exhibitor</option>
+        </select>
+      </div>
+
+      <div class="two-col">
+        <div class="field">
+          <label class="field-label" for="email">Email <span class="hint-inline">(optional)</span></label>
+          <input type="email" id="email" placeholder="jane@example.com">
+        </div>
+        <div class="field">
+          <label class="field-label" for="phone">Phone <span class="hint-inline">(optional)</span></label>
+          <input type="tel" id="phone" placeholder="+1 555 000 0000">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="desc">Description <span class="hint-inline">(optional)</span></label>
+        <textarea id="desc" rows="2" placeholder="Short note or tagline for the badge…"></textarea>
+      </div>
+
+      <div id="badge-fields-error" class="error-msg">Fill in at least one badge field above.</div>
+
+      <!-- QR logo -->
+      <div class="section-title">QR Code</div>
+
+      <div class="field">
+        <label class="field-label">Center Logo <span class="hint-inline">(optional · auto-detected from URL)</span></label>
+        <div class="logo-grid" id="logo-grid"></div>
+
+        <div class="logo-extra" id="extra-initials">
+          <label class="field-label" style="margin:8px 0 6px;">Enter initials</label>
+          <input type="text" id="initials" maxlength="2" placeholder="AB"
+            style="width:80px;text-align:center;font-weight:bold;font-size:18px;text-transform:uppercase;letter-spacing:3px;">
+          <p class="hint">1–2 characters shown centered on the QR code.</p>
+        </div>
+
+        <div class="logo-extra" id="extra-custom">
+          <label class="field-label" style="margin:8px 0 6px;">Image URL</label>
+          <input type="url" id="custom-url" placeholder="https://example.com/logo.png">
+          <p class="hint" style="margin-bottom:8px;">Or upload a file (URL takes priority):</p>
+          <input type="file" id="custom-img" accept="image/*">
+        </div>
+      </div>
+
+      <div class="color-row">
+        <div class="field">
+          <label class="field-label" for="fg">QR Color</label>
+          <input type="color" id="fg" value="#000000">
+        </div>
+        <div class="field">
+          <label class="field-label" for="bg">Background</label>
+          <input type="color" id="bg" value="#ffffff">
+        </div>
+      </div>
+
+      <button class="btn-print" id="btn-print" disabled onclick="printBadge()">
+        Print Badge
+      </button>
+    </div>
+
+    <!-- ── Preview ── -->
+    <div class="preview-wrap">
+      <span class="preview-label">Preview (CR80 · 85.6 × 54 mm)</span>
+      <div class="badge-preview">
+        <div class="bp-qr">
+          <div id="qr-canvas"><p class="empty-state">Enter a URL<br>to preview</p></div>
+        </div>
+        <div class="bp-info" id="badge-info">
+          <div class="bp-top">
+            <div class="bp-event"    id="pv-event"></div>
+            <div class="bp-date-loc" id="pv-date-loc"></div>
+          </div>
+          <div class="bp-middle">
+            <div class="bp-name"    id="pv-name"></div>
+            <div class="bp-company" id="pv-company"></div>
+            <div id="pv-role-wrap"><span class="bp-role-pill" id="pv-role"></span></div>
+            <div class="bp-contact" id="pv-contact"></div>
+          </div>
+          <div class="bp-bottom">
+            <div class="bp-desc" id="pv-desc"></div>
+            <div class="bp-url"  id="pv-url"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ── SVG logos ────────────────────────────────────────────────────────────
+    function svgUrl(svg) { return 'data:image/svg+xml,' + encodeURIComponent(svg); }
+
+    const LOGOS = {
+      linkedin: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+        <rect width="100" height="100" rx="14" fill="#0077B5"/>
+        <rect x="13" y="42" width="17" height="44" fill="white"/>
+        <circle cx="21.5" cy="26" r="9.5" fill="white"/>
+        <path d="M40 42h17v6h1c2-4 8-8 17-8 17 0 21 11 21 26v20H79V68c0-6-1-13-8-13s-10 7-10 13v18H40V42z" fill="white"/>
+      </svg>`),
+      facebook: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+        <rect width="100" height="100" rx="14" fill="#1877F2"/>
+        <path d="M67 15H57c-9 0-15 6-15 15v8H32v14h10v34h14V52h10l2-14H56V31c0-3 2-5 5-5h6V15z" fill="white"/>
+      </svg>`),
+      indeed: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+        <rect width="100" height="100" rx="14" fill="#003A9B"/>
+        <circle cx="50" cy="24" r="9" fill="white"/>
+        <rect x="41" y="40" width="18" height="46" rx="4" fill="white"/>
+        <circle cx="50" cy="24" r="6" fill="#003A9B"/>
+        <rect x="44" y="40" width="12" height="46" rx="3" fill="white"/>
+      </svg>`),
+      glassdoor: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+        <rect width="100" height="100" rx="14" fill="#0CAA41"/>
+        <path d="M65 27H50C38 27 28 37 28 50s10 23 22 23h15v-14H50c-5 0-9-4-9-9s4-9 9-9h15V27z" fill="white"/>
+        <rect x="50" y="50" width="15" height="14" fill="white"/>
+      </svg>`),
+      instagram: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+        <defs>
+          <linearGradient id="ig" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0%" stop-color="#feda75"/><stop offset="25%" stop-color="#fa7e1e"/>
+            <stop offset="55%" stop-color="#d62976"/><stop offset="80%" stop-color="#962fbf"/>
+            <stop offset="100%" stop-color="#4f5bd5"/>
+          </linearGradient>
+        </defs>
+        <rect width="100" height="100" rx="22" fill="url(#ig)"/>
+        <rect x="18" y="18" width="64" height="64" rx="18" fill="none" stroke="white" stroke-width="6"/>
+        <circle cx="50" cy="50" r="15" fill="none" stroke="white" stroke-width="6"/>
+        <circle cx="74" cy="26" r="5" fill="white"/>
+      </svg>`),
+      github: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+        <rect width="100" height="100" rx="14" fill="#24292e"/>
+        <path fill="white" d="M50 8C27 8 8 27 8 50c0 18.6 12.1 34.4 28.8 40 2.1.4 2.9-0.9 2.9-2v-7c-11.8 2.6-14.3-5.7-14.3-5.7-1.9-4.9-4.7-6.2-4.7-6.2-3.9-2.6.3-2.6.3-2.6 4.3.3 6.5 4.4 6.5 4.4 3.8 6.5 9.9 4.6 12.3 3.5.4-2.7 1.5-4.6 2.7-5.7-9.4-1.1-19.3-4.7-19.3-20.9 0-4.6 1.6-8.4 4.3-11.3-.4-1.1-1.9-5.4.4-11.2 0 0 3.5-1.1 11.5 4.3 3.3-.9 6.9-1.4 10.4-1.4s7.1.5 10.4 1.4c8-5.4 11.5-4.3 11.5-4.3 2.3 5.8.9 10.1.4 11.2 2.7 2.9 4.3 6.7 4.3 11.3 0 16.2-9.9 19.8-19.3 20.8 1.5 1.3 2.9 3.9 2.9 7.9v11.7c0 1.1.7 2.4 2.9 2C79.9 84.4 92 68.6 92 50 92 27 73 8 50 8z"/>
+      </svg>`),
+    };
+
+    // ── Auto-detect domain → logo ────────────────────────────────────────────
+    const DOMAIN_MAP = {
+      'linkedin.com': 'linkedin', 'lnkd.in': 'linkedin',
+      'facebook.com': 'facebook', 'fb.com': 'facebook', 'fb.me': 'facebook',
+      'indeed.com': 'indeed',
+      'glassdoor.com': 'glassdoor',
+      'instagram.com': 'instagram', 'instagr.am': 'instagram',
+      'github.com': 'github', 'github.io': 'github',
+    };
+
+    function detectLogoFromUrl(url) {
+      try {
+        const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+        for (const [domain, logo] of Object.entries(DOMAIN_MAP)) {
+          if (hostname === domain || hostname.endsWith('.' + domain)) return logo;
+        }
+      } catch {}
+      return null;
+    }
+
+    // ── Build logo grid ──────────────────────────────────────────────────────
+    const LOGO_META = [
+      { value: 'none',      label: 'None',      thumbClass: 'none-icon',     content: '—' },
+      { value: 'initials',  label: 'Initials',  thumbClass: 'initials-icon', content: 'AB' },
+      { value: 'linkedin',  label: 'LinkedIn',  img: LOGOS.linkedin },
+      { value: 'facebook',  label: 'Facebook',  img: LOGOS.facebook },
+      { value: 'indeed',    label: 'Indeed',    img: LOGOS.indeed },
+      { value: 'glassdoor', label: 'Glassdoor', img: LOGOS.glassdoor },
+      { value: 'instagram', label: 'Instagram', img: LOGOS.instagram },
+      { value: 'github',    label: 'GitHub',    img: LOGOS.github },
+      { value: 'custom',    label: 'Upload…',   thumbClass: 'custom-icon',   content: '📁' },
+    ];
+
+    let selectedLogo = 'none';
+    let autoDetected = false;
+
+    LOGO_META.forEach(({ value, label, img, thumbClass, content }) => {
+      const card = document.createElement('label');
+      card.className = 'logo-card' + (value === 'none' ? ' active' : '');
+      card.dataset.value = value;
+
+      const radio = document.createElement('input');
+      radio.type = 'radio'; radio.name = 'logo'; radio.value = value;
+      radio.checked = value === 'none';
+
+      const thumb = document.createElement('div');
+      thumb.className = 'logo-thumb' + (thumbClass ? ' ' + thumbClass : '');
+      if (img) {
+        const image = document.createElement('img');
+        image.src = img; image.alt = label;
+        thumb.appendChild(image);
+      } else {
+        thumb.textContent = content;
+      }
+
+      const span = document.createElement('span');
+      span.textContent = label;
+
+      card.append(radio, thumb, span);
+      document.getElementById('logo-grid').appendChild(card);
+
+      card.addEventListener('click', () => {
+        autoDetected = false;
+        selectLogo(value);
+        scheduleUpdate();
+      });
+    });
+
+    function selectLogo(value) {
+      document.querySelectorAll('.logo-card').forEach(c =>
+        c.classList.toggle('active', c.dataset.value === value)
+      );
+      selectedLogo = value;
+      document.getElementById('extra-initials').classList.toggle('visible', value === 'initials');
+      document.getElementById('extra-custom').classList.toggle('visible', value === 'custom');
+      if (value === 'initials') setTimeout(() => initialsInput.focus(), 50);
+    }
+
+    // ── Event section toggle ─────────────────────────────────────────────────
+    const eventToggle = document.getElementById('event-toggle');
+    const eventFields = document.getElementById('event-fields');
+
+    eventToggle.addEventListener('change', () => {
+      eventFields.classList.toggle('open', eventToggle.checked);
+      scheduleUpdate();
+    });
+
+    // ── Input refs ───────────────────────────────────────────────────────────
+    const urlInput       = document.getElementById('url');
+    const eventName      = document.getElementById('event-name');
+    const eventDate      = document.getElementById('event-date');
+    const locationInput  = document.getElementById('location');
+    const attName        = document.getElementById('att-name');
+    const company        = document.getElementById('company');
+    const roleSelect     = document.getElementById('role');
+    const emailInput     = document.getElementById('email');
+    const phoneInput     = document.getElementById('phone');
+    const descInput      = document.getElementById('desc');
+    const fgInput        = document.getElementById('fg');
+    const bgInput        = document.getElementById('bg');
+    const initialsInput  = document.getElementById('initials');
+    const customImgInput = document.getElementById('custom-img');
+    const customUrlInput = document.getElementById('custom-url');
+    const btnPrint       = document.getElementById('btn-print');
+
+    // Badge fields — at least one must be filled
+    const BADGE_FIELDS = [eventName, eventDate, locationInput, attName, company, roleSelect, emailInput, phoneInput, descInput];
+
+    let customImageDataUrl = null;
+    let debounceTimer = null;
+
+    urlInput.addEventListener('input', () => {
+      const detected = detectLogoFromUrl(urlInput.value.trim());
+      if (detected && (selectedLogo === 'none' || autoDetected)) {
+        autoDetected = true; selectLogo(detected);
+      } else if (!detected && autoDetected) {
+        autoDetected = false; selectLogo('none');
+      }
+      scheduleUpdate();
+    });
+
+    BADGE_FIELDS.forEach(el => el.addEventListener('input', scheduleUpdate));
+    BADGE_FIELDS.forEach(el => el.addEventListener('change', scheduleUpdate));
+    [fgInput, bgInput, initialsInput, customUrlInput].forEach(el =>
+      el.addEventListener('input', scheduleUpdate)
+    );
+
+    customImgInput.addEventListener('change', () => {
+      const file = customImgInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => { customImageDataUrl = e.target.result; scheduleUpdate(); };
+      reader.readAsDataURL(file);
+    });
+
+    function scheduleUpdate() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(updatePreview, 250);
+    }
+
+    // ── Preview update ───────────────────────────────────────────────────────
+    function updatePreview() {
+      const url      = urlInput.value.trim();
+      const evName   = eventName.value.trim();
+      const evDate   = eventDate.value.trim();
+      const evLoc    = locationInput.value.trim();
+      const name     = attName.value.trim();
+      const comp     = company.value.trim();
+      const role     = roleSelect.value;
+      const email    = emailInput.value.trim();
+      const phone    = phoneInput.value.trim();
+      const desc     = descInput.value.trim();
+      const fg       = fgInput.value;
+      const bg       = bgInput.value;
+
+      const eventEnabled = eventToggle.checked;
+      const eventFilled  = !eventEnabled || [evName, evDate, evLoc].some(v => v);
+      const badgeFilled  = [evName, evDate, evLoc, name, comp, role, email, phone, desc].some(v => v)
+                           || !eventEnabled; // attendee fields count even when event is off
+
+      const errorEl    = document.getElementById('badge-fields-error');
+      const eventError = document.getElementById('event-error');
+
+      // Validate
+      const attendeeFilled = [name, comp, role, email, phone, desc].some(v => v);
+      errorEl.classList.toggle('visible', url && !attendeeFilled && !eventEnabled);
+      eventError.classList.toggle('visible', url && eventEnabled && !eventFilled);
+      btnPrint.disabled = !url || (eventEnabled && !eventFilled) || (!attendeeFilled && !eventEnabled && !eventFilled);
+
+      // Preview: show/hide event block
+      document.getElementById('badge-info').classList.toggle('no-event', !eventEnabled);
+
+      // ── Preview elements ──
+      setText('pv-event', evName);
+      const dateLoc = [evDate, evLoc].filter(Boolean).join('  ·  ');
+      setText('pv-date-loc', dateLoc);
+      setText('pv-name', name);
+      setText('pv-company', comp);
+
+      const roleWrap = document.getElementById('pv-role-wrap');
+      const rolePill = document.getElementById('pv-role');
+      if (role) {
+        rolePill.textContent = role;
+        roleWrap.style.display = '';
+      } else {
+        roleWrap.style.display = 'none';
+      }
+
+      const contactParts = [email, phone].filter(Boolean);
+      setText('pv-contact', contactParts.join('  ·  '));
+      setText('pv-desc', desc);
+      setText('pv-url', url || 'https://your-event.com');
+      document.getElementById('pv-url').classList.toggle('placeholder', !url);
+
+      if (!url) {
+        document.getElementById('qr-canvas').innerHTML =
+          '<p class="empty-state">Enter a URL<br>to preview</p>';
+        return;
+      }
+
+      const logoSrc = getLogoSrc();
+      renderQR('qr-canvas', url, fg, bg, 139, logoSrc);
+    }
+
+    function setText(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val || '';
+    }
+
+    function getLogoSrc() {
+      if (selectedLogo === 'custom')   return customUrlInput.value.trim() || customImageDataUrl || null;
+      if (selectedLogo === 'initials') return '__initials__';
+      return LOGOS[selectedLogo] || null;
+    }
+
+    // ── QR renderer ─────────────────────────────────────────────────────────
+    function renderQR(containerOrId, url, fg, bg, size, logoSrc) {
+      const container = typeof containerOrId === 'string'
+        ? document.getElementById(containerOrId)
+        : containerOrId;
+      container.innerHTML = '';
+
+      if (!logoSrc) {
+        new QRCode(container, {
+          text: url, width: size, height: size,
+          colorDark: fg, colorLight: bg,
+          correctLevel: QRCode.CorrectLevel.H,
+        });
+        return;
+      }
+
+      const temp = document.createElement('div');
+      temp.style.cssText = 'position:fixed;left:-9999px;visibility:hidden;';
+      document.body.appendChild(temp);
+
+      new QRCode(temp, {
+        text: url, width: size, height: size,
+        colorDark: fg, colorLight: bg,
+        correctLevel: QRCode.CorrectLevel.H,
+      });
+
+      let src = temp.querySelector('canvas');
+      if (!src) {
+        const qi = temp.querySelector('img');
+        if (qi && qi.complete) {
+          src = document.createElement('canvas');
+          src.width = src.height = size;
+          src.getContext('2d').drawImage(qi, 0, 0, size, size);
+        }
+      }
+      document.body.removeChild(temp);
+      if (!src) return;
+
+      const out = document.createElement('canvas');
+      out.width = out.height = size;
+      const ctx = out.getContext('2d');
+      ctx.drawImage(src, 0, 0);
+
+      if (logoSrc === '__initials__') {
+        drawInitials(ctx, size, initialsInput.value.trim() || 'AB');
+        container.appendChild(out);
+        return;
+      }
+
+      const img = new Image();
+      img.onload  = () => { drawLogo(ctx, img, size); container.appendChild(out); };
+      img.onerror = () => container.appendChild(out);
+      img.src = logoSrc;
+    }
+
+    function drawLogo(ctx, img, size) {
+      const ls = Math.round(size * 0.22);
+      const pad = Math.round(ls * 0.18);
+      const cx = size / 2, cy = size / 2;
+      const half = (ls + pad * 2) / 2;
+      ctx.fillStyle = '#fff';
+      rrect(ctx, cx - half, cy - half, half * 2, half * 2, pad);
+      ctx.fill();
+      ctx.drawImage(img, cx - ls / 2, cy - ls / 2, ls, ls);
+    }
+
+    function drawInitials(ctx, size, text) {
+      const r = Math.round(size * 0.14);
+      const cx = size / 2, cy = size / 2;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1a1a2e';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = `bold ${Math.round(r * 0.9)}px Arial`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text.toUpperCase().slice(0, 2), cx, cy + 1);
+    }
+
+    function rrect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+      ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+      ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+      ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r);
+      ctx.closePath();
+    }
+
+    // ── Print ────────────────────────────────────────────────────────────────
+    function printBadge() {
+      if (btnPrint.disabled) return;
+
+      const url        = urlInput.value.trim();
+      const fg         = fgInput.value;
+      const bg         = bgInput.value;
+      const logo       = getLogoSrc();
+      const evEnabled  = eventToggle.checked;
+
+      const data = {
+        evName: eventName.value.trim(),
+        evDate: eventDate.value.trim(),
+        evLoc:  locationInput.value.trim(),
+        name:   attName.value.trim(),
+        comp:   company.value.trim(),
+        role:   roleSelect.value,
+        email:  emailInput.value.trim(),
+        phone:  phoneInput.value.trim(),
+        desc:   descInput.value.trim(),
+      };
+
+      const sheet = document.getElementById('print-sheet');
+      sheet.innerHTML = '';
+
+      for (let i = 0; i < 6; i++) {
+        const card    = buildPrintCard(data, evEnabled);
+        const qrSlot  = card.querySelector('.pc-qr-inner');
+        sheet.appendChild(card);
+        renderQR(qrSlot, url, fg, bg, 280, logo);
+      }
+
+      // Allow async logo renders to complete before printing
+      setTimeout(() => {
+        window.print();
+        setTimeout(() => { sheet.innerHTML = ''; }, 300);
+      }, logo ? 700 : 150);
+    }
+
+    function buildPrintCard(d, evEnabled) {
+      const dateLoc    = [d.evDate, d.evLoc].filter(Boolean).join(' · ');
+      const contactStr = [d.email, d.phone].filter(Boolean).join(' · ');
+
+      const card = document.createElement('div');
+      card.className = 'print-card' + (evEnabled ? '' : ' no-event');
+      card.innerHTML = `
+        <div class="pc-qr"><div class="pc-qr-inner"></div></div>
+        <div class="pc-info">
+          ${evEnabled ? `
+          <div class="pc-top">
+            ${d.evName   ? `<div class="pc-event">${esc(d.evName)}</div>` : ''}
+            ${dateLoc    ? `<div class="pc-date-loc">${esc(dateLoc)}</div>` : ''}
+          </div>` : ''}
+          <div class="pc-middle">
+            ${d.name     ? `<div class="pc-name">${esc(d.name)}</div>` : ''}
+            ${d.comp     ? `<div class="pc-company">${esc(d.comp)}</div>` : ''}
+            ${d.role     ? `<div class="pc-role">${esc(d.role)}</div>` : ''}
+            ${contactStr ? `<div class="pc-contact">${esc(contactStr)}</div>` : ''}
+          </div>
+          ${d.desc ? `<div class="pc-bottom"><div class="pc-desc">${esc(d.desc)}</div></div>` : ''}
+        </div>`;
+      return card;
+    }
+
+    function esc(str) {
+      return String(str)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "qr-badge-generator",
+  "version": "1.0.0",
+  "description": "Generate a print-ready QR code with description for event ID cards",
+  "scripts": {
+    "generate": "node generate.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}
